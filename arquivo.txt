@@ -1,0 +1,21 @@
+class LinearResidualLoss(Function):
+    @staticmethod
+    def forward(ctx, net_out, K, F):
+        u = net_out.reshape(net_out.shape[0], net_out.shape[1], 1)   # (B, n, 1)
+        F = F.reshape(F.shape[0], F.shape[1], 1)                     # (B, n, 1)
+        R = torch.bmm(K, u) - F                                      # (B, n, 1)
+        norm_R = torch.linalg.vector_norm(R)
+        ctx.save_for_backward(K, R, norm_R)
+        ctx.batch = net_out.shape[0]
+        return norm_R / net_out.shape[0]
+
+    @staticmethod
+    def backward(ctx, grad_output):
+        K, R, norm_R = ctx.saved_tensors
+        B = ctx.batch
+        grad_u = torch.bmm(K.transpose(1, 2), R) / (norm_R * B)      # (B, n, 1)
+        return grad_output * grad_u.squeeze(-1), None, None
+
+
+/tmp/ipykernel_23043/1028697692.py:16: UserWarning: Attempting to run cuBLAS, but there was no current CUDA context! Attempting to set the primary context... (Triggered internally at /__w/pytorch/pytorch/aten/src/ATen/cuda/CublasHandlePool.cpp:410.)
+  grad_u = torch.bmm(K.transpose(1, 2), R) / (norm_R * B)      # (B, n, 1)
